@@ -1,0 +1,53 @@
+{
+  "id": "securite-logicielle-3a-cyber",
+  "titre": "Sécurité des logiciels",
+  "description": "S5",
+  "profils": [
+    "3A-CYBER"
+  ],
+  "presentation": {
+    "titre": "Présentation — Sécurité des logiciels",
+    "lien": "#/",
+    "titre_en": "Presentation — Software Security"
+  },
+  "cours": [
+    {
+      "titre": "Cours 1 & 2 - Introduction à la sécurité des logiciels et attaques classiques",
+      "lien": "#/cours/cours1",
+      "titre_en": "Courses 1 & 2 - Introduction to software security and classic attacks"
+    },
+    {
+      "titre": "Cours 3 - Conception de logiciels sûrs",
+      "lien": "#/cours/cours2",
+      "titre_en": "Course 3 - Designing secure software"
+    }
+  ],
+  "tps": [
+    {
+      "titre": "TP1 - Sécurité des logiciels : comprendre, analyser et corriger un programme face à des entrées inattendues",
+      "lien": "#/tp/tp1",
+      "titre_en": "Lab 1 - Software Security: understand, analyze and fix a program facing unexpected inputs"
+    },
+    {
+      "titre": "TP2 - Attaques classiques : débordement de tampon, débordement d'entier et chaîne de format",
+      "lien": "#/tp/tp2",
+      "titre_en": "Lab 2 - Classic attacks: buffer overflow, integer overflow and format string vulnerability"
+    },
+    {
+      "titre": "TP3 - Hack the Gradebook : conception de logiciels sûrs",
+      "lien": "#/tp/tp3",
+      "titre_en": "Lab 3 - Hack the Gradebook: designing secure software"
+    },
+    {
+      "titre": "TP4 - Analyse statique du code : trier, corriger et vérifier les alertes de Cppcheck, Bandit et Semgrep",
+      "lien": "#/tp/tp4",
+      "titre_en": "Lab 4 - Static code analysis: triage, fix and verify the alerts of Cppcheck, Bandit and Semgrep"
+    },
+    {
+      "titre": "TP5 - Opération Sésame : exécution symbolique et solveurs SMT (Z3 et KLEE)",
+      "lien": "#/tp/tp5",
+      "titre_en": "Lab 5 - Operation Sesame: symbolic execution and SMT solvers (Z3 and KLEE)"
+    }
+  ],
+  "titre_en": "Software Security"
+}

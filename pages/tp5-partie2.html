@@ -1,0 +1,200 @@
+<div class="tp-p2" data-partie2="1"><h2 id="3-partie-2-audit-outillé-avec-klee"><a class="anchor" data-id="3-partie-2-audit-outillé-avec-klee" href="#/tp/tp5?id=3-partie-2-audit-outill%C3%A9-avec-klee"><span>3. Partie 2 — Audit outillé avec KLEE</span></a></h2>
+<p><a class="dl-resto" href="files/sesame-partie2.zip" download>⬇ Télécharger les fichiers de la partie 2 : sesame-partie2.zip</a></p>
+<p>Décompressez l'archive <strong>dans le même dossier</strong> <code>tp-operation-sesame</code> (à côté de <code>partie1/</code>), puis ouvrez le conteneur comme à la partie 1 : l'image Docker est la même.</p>
+<ul>
+<li><strong>Cours</strong> : Sécurité des logiciels (S5), séance 6 : exécution symbolique avec KLEE, tests générés, explosion de chemins</li>
+<li><strong>Durée</strong> : 1 h 30</li>
+<li><strong>Modalité</strong> : binôme recommandé</li>
+<li><strong>Livrables</strong> : <code>rapport.md</code> de la partie 2 (rapport d'audit final) et vos remarques sur les harnais</li>
+<li><strong>Prérequis</strong> : partie 1 (Z3, contraintes de chemin)</li>
+</ul>
+<h3 id="contexte-2"><a class="anchor" data-id="contexte-2" href="#/tp/tp5?id=contexte-2"><span>Contexte</span></a></h3>
+<p>Le client a lu votre point d'étape. Sa réponse : « Impressionnant. Mais c'est vous qui avez choisi quoi modéliser. Et s'il y avait d'autres failles ? Voici le code complet. » Vous allez donc <strong>automatiser</strong> ce que vous avez fait à la main, puis chercher ce que vous n'aviez pas vu.</p>
+<p>KLEE exécute le programme avec des entrées <strong>symboliques</strong>, explore les chemins, interroge un solveur SMT et produit un <strong>test concret</strong> par chemin. Il signale aussi les erreurs mémoire qu'il rencontre.</p>
+<blockquote>
+<p><strong>Consigne.</strong> Vous exécutez ici du code volontairement vulnérable, uniquement dans le conteneur sans réseau et uniquement sur les entrées demandées. Ne cherchez pas à écrire une exploitation : l'objectif est de produire une <strong>preuve de défaut</strong>, pas une attaque.</p>
+</blockquote>
+<h3 id="objectifs-2"><a class="anchor" data-id="objectifs-2" href="#/tp/tp5?id=objectifs-2"><span>Objectifs</span></a></h3>
+<ul>
+<li>écrire un harnais qui rend les entrées symboliques ;</li>
+<li>lancer KLEE, lire ses résultats (<code>klee-last/</code>, <code>ktest-tool</code>, fichiers <code>.err</code>) ;</li>
+<li>rejouer un test trouvé et le reproduire hors de KLEE (AddressSanitizer) ;</li>
+<li>comparer les résultats de KLEE avec ceux de Z3 ;</li>
+<li>mesurer l'explosion de chemins et en discuter les parades ;</li>
+<li>rédiger un rapport d'audit honnête sur ses propres limites.</li>
+</ul>
+<h3 id="fichiers-fournis-2"><a class="anchor" data-id="fichiers-fournis-2" href="#/tp/tp5?id=fichiers-fournis-2"><span>Fichiers fournis</span></a></h3>
+<pre class="language-bash" data-lang="bash" v-pre=""><code class="lang-bash language-bash">partie2/
+├── rapport.md          &lt;- rapport d'audit final, à compléter
+├── Makefile            &lt;- raccourcis : make pin | logger | frame | scan | asan
+└── c/
+    ├── keypad.c        clavier de secours (celui de la partie 1)
+    ├── frame.c         réception d'une trame (celui de la partie 1)
+    ├── logger.c        journal d'accès
+    ├── scan.c          scanner de jetons
+    ├── h_pin.c   h_frame.c   h_logger.c   h_scan.c    &lt;- harnais KLEE
+    └── repro_logger.c  reproduction hors KLEE
+</code></pre>
+<p>Un <strong>harnais</strong> déclare les entrées symboliques et appelle la fonction à auditer : c'est lui qui joue le rôle de la variable α du cours.</p>
+<pre class="language-bash" data-lang="bash" v-pre=""><code class="lang-bash language-bash">cd partie2/c
+export KINC=/home/klee/klee_src/include   # déjà défini dans l'image
+</code></pre>
+<h3 id="mission-5-automatiser-la-partie-1"><a class="anchor" data-id="mission-5-automatiser-la-partie-1" href="#/tp/tp5?id=mission-5-automatiser-la-partie-1"><span>Mission 5 : Automatiser la partie 1</span></a></h3>
+<pre class="language-c" data-lang="c" v-pre=""><code class="lang-c language-c">// h_pin.c
+#include &lt;klee/klee.h&gt;
+#include &quot;keypad.c&quot;
+
+int main(void) {
+    int pin;
+    klee_make_symbolic(&amp;pin, sizeof(pin), &quot;pin&quot;);
+    int r = check_pin(pin);
+    if (r == 2)
+        klee_report_error(__FILE__, __LINE__, &quot;mode admin atteint&quot;, &quot;admin&quot;);
+    return r;
+}
+</code></pre>
+<pre class="language-bash" data-lang="bash" v-pre=""><code class="lang-bash language-bash">clang -I $KINC -emit-llvm -c -g -O0 -Xclang -disable-O0-optnone h_pin.c -o h_pin.bc
+klee --libc=uclibc h_pin.bc
+ls klee-last/
+ktest-tool klee-last/test000001.ktest
+</code></pre>
+<p>Le raccourci <code>make pin</code> enchaîne la compilation et le lancement.</p>
+<p><strong>Q5.1</strong> Combien de chemins KLEE a-t-il complétés ? Rapprochez ce nombre de votre tableau de la mission 1 : quel chemin n'apparaît pas, et pourquoi ?</p>
+<p><strong>Q5.2</strong> Trouvez le fichier <code>*.admin.err</code> et le test associé. Quel PIN KLEE propose-t-il ? Comparez avec vos solutions Z3 : pourquoi un seul PIN alors que vous en aviez énuméré plusieurs ? (Indice : KLEE produit un test par …)</p>
+<p><strong>Q5.3</strong> <strong>Rejouez</strong> le test de façon concrète : compilez <code>h_pin.c</code> en natif avec <code>-lkleeRuntest</code> et lancez <code>klee-replay ./h_pin_native klee-last/test00000N.ktest</code>. Pourquoi rejouer un cas trouvé par un outil automatique ?</p>
+<p><strong>Q5.4</strong> En une phrase, quelle question KLEE a-t-il résolue à votre place ? (Comparez avec la ligne « Question » du tableau du cours qui oppose exécution symbolique et model checking.)</p>
+<h3 id="mission-6-le-journal-daccès"><a class="anchor" data-id="mission-6-le-journal-daccès" href="#/tp/tp5?id=mission-6-le-journal-dacc%C3%A8s"><span>Mission 6 : Le journal d'accès</span></a></h3>
+<p>À chaque ouverture, le contrôleur journalise le nom du badge.</p>
+<pre class="language-c" data-lang="c" v-pre=""><code class="lang-c language-c">// logger.c
+#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+
+void log_event(const char *name) {
+    char buf[16];                 // nom du badge
+    strcpy(buf, name);            // aucune vérification de taille
+    printf(&quot;[LOG] %s\n&quot;, buf);
+}
+</code></pre>
+<pre class="language-c" data-lang="c" v-pre=""><code class="lang-c language-c">// h_logger.c
+#include &lt;klee/klee.h&gt;
+#include &quot;logger.c&quot;
+
+int main(void) {
+    char name[24];
+    klee_make_symbolic(name, sizeof(name), &quot;name&quot;);
+    name[sizeof(name) - 1] = '\0';      // chaîne toujours terminée
+    log_event(name);
+    return 0;
+}
+</code></pre>
+<p><strong>Q6.1</strong> Compilez et lancez KLEE comme précédemment (<code>make logger</code>). Quelles erreurs sont signalées (<code>ls klee-last/*.err</code>) ? Lisez le fichier d'erreur : quelle ligne est fautive ?</p>
+<p><strong>Q6.2</strong> Extrayez l'entrée avec <code>ktest-tool</code>. Est-elle minimale ? Réduisez-la à la main : quelle est la longueur minimale d'un nom qui déborde <code>buf</code> ? Justifiez avec les contraintes (<code>strlen</code>, octet nul).</p>
+<p><strong>Q6.3</strong> Reproduisez le problème <strong>hors KLEE</strong> avec AddressSanitizer (<code>make asan</code> compile <code>repro_logger.c</code>) :</p>
+<pre class="language-bash" data-lang="bash" v-pre=""><code class="lang-bash language-bash">clang -fsanitize=address -g repro_logger.c -o repro_asan
+./repro_asan $(printf 'A%.0s' {1..20})
+</code></pre>
+<p><strong>Q6.4</strong> Corrigez <code>log_event</code> (par exemple avec <code>snprintf</code>), relancez KLEE : l'erreur disparaît-elle ? Que pouvez-vous affirmer, et que ne pouvez-vous pas affirmer, sur la taille 24 choisie pour <code>name</code> dans le harnais ?</p>
+<p><strong>Q6.5</strong> Un fuzzer aléatoire trouverait-il ce défaut ? Rapidement ? Qu'est-ce qui changerait pour une condition d'entrée plus précise ?</p>
+<h3 id="mission-7-la-trame-qui-déborde-vraiment"><a class="anchor" data-id="mission-7-la-trame-qui-déborde-vraiment" href="#/tp/tp5?id=mission-7-la-trame-qui-d%C3%A9borde-vraiment"><span>Mission 7 : La trame qui déborde (vraiment)</span></a></h3>
+<p>La fonction <code>copy_payload</code> de la mission 3 est maintenant auditée par KLEE.</p>
+<pre class="language-c" data-lang="c" v-pre=""><code class="lang-c language-c">// h_frame.c
+#include &lt;klee/klee.h&gt;
+#include &quot;frame.c&quot;
+
+int main(void) {
+    uint32_t len;
+    char src[MAX];
+    klee_make_symbolic(&amp;len, sizeof(len), &quot;len&quot;);
+    klee_make_symbolic(src, sizeof(src), &quot;src&quot;);
+    return copy_payload(len, src);
+}
+</code></pre>
+<p><strong>Q7.1</strong> Lancez KLEE (<code>make frame</code>). Quelle erreur est détectée, et pour quelles valeurs de <code>len</code> ? Comparez avec la liste obtenue avec Z3 à la mission 3 : deux techniques, mêmes résultats ?</p>
+<p><strong>Q7.2</strong> Remplacez <code>char src[MAX]</code> par <code>char src[8]</code>. Que constate-t-on ? Ces nouvelles erreurs sont-elles des défauts du firmware ou du harnais ? Que retenir pour la rédaction d'un harnais fidèle ?</p>
+<p><strong>Q7.3</strong> Appliquez votre correctif de la mission 3 et relancez : quelles garanties obtenez-vous, et sur quel périmètre ?</p>
+<h3 id="mission-8-le-scanner-de-badges-lexplosion"><a class="anchor" data-id="mission-8-le-scanner-de-badges-lexplosion" href="#/tp/tp5?id=mission-8-le-scanner-de-badges-lexplosion"><span>Mission 8 : Le scanner de badges, l'explosion</span></a></h3>
+<p>Un dernier module teste un jeton de N octets. Si tous valent <code>'A'</code>, le contrôleur passe en mode « badge maître ».</p>
+<pre class="language-c" data-lang="c" v-pre=""><code class="lang-c language-c">// scan.c
+#ifndef N
+#define N 8
+#endif
+
+int tout_a(const char *s) {
+    int c = 0;
+    for (int i = 0; i &lt; N; i++)
+        if (s[i] == 'A') c++;
+    return c == N;
+}
+</code></pre>
+<pre class="language-c" data-lang="c" v-pre=""><code class="lang-c language-c">// h_scan.c
+#include &lt;klee/klee.h&gt;
+#include &quot;scan.c&quot;
+
+int main(void) {
+    char tok[N];
+    klee_make_symbolic(tok, sizeof(tok), &quot;tok&quot;);
+    if (tout_a(tok))
+        klee_report_error(__FILE__, __LINE__, &quot;badge maitre&quot;, &quot;master&quot;);
+    return 0;
+}
+</code></pre>
+<pre class="language-bash" data-lang="bash" v-pre=""><code class="lang-bash language-bash">clang -I $KINC -DN=8 -emit-llvm -c -g -O0 -Xclang -disable-O0-optnone h_scan.c -o h_scan.bc
+klee --libc=uclibc --max-time=60s h_scan.bc
+</code></pre>
+<p>Le raccourci <code>make scan N=8</code> fait la même chose.</p>
+<p><strong>Q8.1</strong> Complétez le tableau dans <code>rapport.md</code> pour N = 4, 8, 12, 16 (nombre de chemins complétés, temps, badge maître trouvé avant la fin ou non) :</p>
+<div class="table-wrapper"><table>
+<thead>
+<tr>
+<th>N</th>
+<th>Chemins complétés</th>
+<th>Temps</th>
+<th>Badge maître trouvé avant la fin ?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>4</td>
+<td>…</td>
+<td>…</td>
+<td>…</td>
+</tr>
+<tr>
+<td>8</td>
+<td>…</td>
+<td>…</td>
+<td>…</td>
+</tr>
+<tr>
+<td>12</td>
+<td>…</td>
+<td>…</td>
+<td>…</td>
+</tr>
+<tr>
+<td>16</td>
+<td>…</td>
+<td>…</td>
+<td>…</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Q8.2</strong> Quelle loi observez-vous ? Retrouvez-la dans la liste des limites du cours.</p>
+<p><strong>Q8.3</strong> Proposez au moins deux façons de contenir l'explosion (borner N, contraindre les entrées avec <code>klee_assume</code>, autre stratégie de recherche <code>--search=...</code>, combiner avec du fuzzing…) et testez-en une.</p>
+<p><strong>Q8.4</strong> Imaginez que <code>tout_a</code> soit remplacée par un test du type « le hachage SHA-256 du jeton vaut telle valeur ». Qu'attendez-vous de KLEE ? Pourquoi ?</p>
+<h3 id="rapport-daudit-final"><a class="anchor" data-id="rapport-daudit-final" href="#/tp/tp5?id=rapport-daudit-final"><span>Rapport d'audit final</span></a></h3>
+<p>Rédigez dans <code>rapport.md</code> un rapport de 2 à 3 pages destiné à la directrice technique de NovaCore, avec la structure suivante :</p>
+<ul>
+<li><strong>Résumé exécutif</strong> (5 lignes, sans jargon) : peut-on entrer sans autorisation ? Par quels moyens ? Avec quelle gravité ?</li>
+<li><strong>Tableau des trouvailles</strong> : une ligne par problème avec composant, type de faille, entrée témoin reproductible, technique qui l'a révélé (Z3, KLEE, ASan…), gravité et correctif.</li>
+<li><strong>Ce que nous n'avons pas vérifié</strong> : hypothèses de vos modèles, tailles choisies dans les harnais, parties du code non couvertes, limites des outils rencontrées (explosion de chemins, fonctions de hachage…). Un auditeur crédible dit aussi ce qu'il ne sait pas.</li>
+<li><strong>Recommandations de suivi</strong> : pour chacun des trois modules ci-dessous, indiquez la technique (analyse statique, exécution symbolique, model checking, fuzzing, ou combinaison) la plus adaptée, avec une justification d'une phrase :<ul>
+<li>le protocole de verrouillage de la porte, qui dépend de plusieurs états (porte fermée, ouverte, alarme incendie, maintenance) ;</li>
+<li>le décodeur d'un format de badge binaire propriétaire fourni par un fournisseur ;</li>
+<li>la fonction de vérification de signature des mises à jour du firmware.</li>
+</ul>
+</li>
+<li><strong>Réponse à la question de départ</strong> : « peut-on entrer sans autorisation ? », une réponse argumentée, appuyée par les preuves des sections précédentes.</li>
+</ul>
+<h3 id="rendu-2"><a class="anchor" data-id="rendu-2" href="#/tp/tp5?id=rendu-2"><span>Rendu</span></a></h3>
+<p>Déposez <code>rapport.md</code> complété (par exemple <code>tar czf rendu-partie2.tgz partie2/rapport.md partie2/c</code>).</p></div>

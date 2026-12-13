@@ -1,0 +1,374 @@
+<article class="markdown-section" data-tp="tp5" hidden="" id="tp5"><h1 id="tp-opération-sésame-exécution-symbolique-et-solveurs-smt"><a class="anchor" data-id="tp-opération-sésame-exécution-symbolique-et-solveurs-smt" href="#/tp/tp5?id=tp-op%C3%A9ration-s%C3%A9same-ex%C3%A9cution-symbolique-et-solveurs-smt"><span>Lab — “Operation Sesame: symbolic execution and SMT solvers”</span></a></h1><p><strong>ESTIN • S5</strong> | Work in <strong>pairs</strong> | Indicative duration: <strong>2 parts of 1 h 30</strong></p><h2 id="0-présentation"><a class="anchor" data-id="0-présentation" href="#/tp/tp5?id=0-pr%C3%A9sentation"><span>0. Overview</span></a></h2>
+<h3 id="01-le-scénario"><a class="anchor" data-id="01-le-scénario" href="#/tp/tp5?id=01-le-sc%C3%A9nario"><span>0.1 The scenario</span></a></h3>
+<p><strong>The context.</strong> You are part of the <strong>RedShield</strong> audit team. A client, <strong>NovaCore</strong>, writes to you urgently:</p>
+<blockquote>
+<p><strong>From:</strong> Chief Technology Officer, NovaCore<br />
+<strong>Subject:</strong> URGENT — server room</p>
+<p>Last night at 3:12 a.m., the door of our server room opened. No valid badge appears in the log. We suspect the <strong>SESAME-3000</strong> access controller. I am sending you its firmware. Tell me whether one can get in without authorization, how, and how to fix it. I expect proof, not impressions.</p>
+</blockquote>
+<p>In Lab 4, a tool raised alerts and you had to triage them. Here the approach goes further: for each problem, you must produce a <strong>proof</strong>, that is, a <strong>concrete input</strong> that triggers the behavior. To do so, you will use the reasoning from the course: replace inputs with symbols, write the <strong>path constraints</strong>, and let an <strong>SMT solver</strong> decide whether they are satisfiable.</p>
+<h3 id="02-le-programme"><a class="anchor" data-id="02-le-programme" href="#/tp/tp5?id=02-le-programme"><span>0.2 The program</span></a></h3>
+<div class="table-wrapper"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Tools</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Part 1</strong>: reconnaissance</td>
+<td>Z3 (Python)</td>
+<td>code excerpts received by e-mail, hand-written path constraints, infeasible paths, bit-vectors and integer overflows</td>
+</tr>
+<tr>
+<td><strong>Part 2</strong>: tool-assisted audit</td>
+<td>KLEE (C)</td>
+<td>full firmware code, automatic symbolic execution, generated and replayed tests, path explosion</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="03-objectifs-dapprentissage"><a class="anchor" data-id="03-objectifs-dapprentissage" href="#/tp/tp5?id=03-objectifs-dapprentissage"><span>0.3 Learning objectives</span></a></h3>
+<p>By the end of the lab, you will be able to:</p>
+<ul>
+<li>write the path constraint of a piece of code and query an SMT solver (SAT, UNSAT, model);</li>
+<li>recognize an <strong>infeasible path</strong> and draw a conclusion from it (dead code, false alarm);</li>
+<li>model machine integers with <strong>bit-vectors</strong> and explain why an overly abstract model gives false assurance;</li>
+<li>run <strong>KLEE</strong>, read its tests and error reports, and <strong>replay</strong> a case it found;</li>
+<li>measure <strong>path explosion</strong> and discuss ways to contain it;</li>
+<li>write an <strong>audit report</strong> that distinguishes what is proven from what is not.</li>
+</ul>
+<blockquote>
+<p><strong>Scope.</strong> The firmware provided is <em>deliberately vulnerable</em>. You analyze it in a container without network access, on your own machine. The scope is the code provided: never use these techniques against a system without its owner's written authorization. Every finding must come with a reproducible proof; a doubt without proof is noted as “to investigate”.</p>
+</blockquote>
+<h2 id="1-mise-en-route"><a class="anchor" data-id="1-mise-en-route" href="#/tp/tp5?id=1-mise-en-route"><span>1. Getting started</span></a></h2>
+<h3 id="11-récupérer-le-matériel"><a class="anchor" data-id="11-récupérer-le-matériel" href="#/tp/tp5?id=11-r%C3%A9cup%C3%A9rer-le-mat%C3%A9riel"><span>1.1 Get the material</span></a></h3>
+<p>Two files to download to get started:</p>
+<ul>
+<li><strong>the Docker image</strong> <code>tp-sesame-2026.tar.gz</code> (<strong>do not decompress it</strong>): it contains the pre-installed tools (<strong>Python 3 and Z3, KLEE, Clang, GCC</strong>). To be done once for both parts;</li>
+<li><strong>the part 1 files</strong> <code>sesame-partie1.zip</code>: scripts to complete, code excerpts and report template. Unzip it: you get a <code>tp-operation-sesame</code> folder containing <code>partie1/</code>. <strong>Your work stays in this folder, on your machine.</strong></li>
+</ul>
+<p>The part 2 files will be offered in the “Part 2” tab, to be unzipped in the same folder.</p>
+<p><a class="dl-resto" href="files/tp-sesame-2026.tar.gz" download>⬇ Docker image: tp-sesame-2026.tar.gz</a></p>
+<p><a class="dl-resto" href="files/sesame-partie1.zip" download>⬇ Part 1 files: sesame-partie1.zip</a></p>
+<h3 id="12-charger-limage-docker-une-seule-fois"><a class="anchor" data-id="12-charger-limage-docker-une-seule-fois" href="#/tp/tp5?id=12-charger-limage-docker-une-seule-fois"><span>1.2 Load the Docker image (once)</span></a></h3>
+<p>Docker is the only prerequisite; Docker Desktop must be <strong>running</strong> (Windows, macOS). From the folder containing the file:</p>
+<pre class="language-bash" data-lang="bash" v-pre=""><code class="lang-bash language-bash">docker load -i tp-sesame-2026.tar.gz        # Windows PowerShell
+docker load &lt; tp-sesame-2026.tar.gz         # Linux / macOS
+</code></pre>
+<p>You should see <code>Loaded image: tp-sesame:2026</code>.</p>
+<!--SHA-->
+<h3 id="13-ouvrir-le-conteneur"><a class="anchor" data-id="13-ouvrir-le-conteneur" href="#/tp/tp5?id=13-ouvrir-le-conteneur"><span>1.3 Open the container</span></a></h3>
+<p>Go to the <code>tp-operation-sesame</code> folder, then run (the container has <strong>no network</strong> and disappears when you type <code>exit</code>; your files stay on your machine):</p>
+<p><strong>Linux / macOS</strong></p>
+<pre class="language-bash" data-lang="bash" v-pre=""><code class="lang-bash language-bash">cd tp-operation-sesame
+docker run --rm -it --network none --ulimit stack=-1:-1 -v &quot;$PWD&quot;:/work -w /work \
+  --user &quot;$(id -u):$(id -g)&quot; tp-sesame:2026
+</code></pre>
+<p><strong>Windows (PowerShell)</strong></p>
+<pre class="language-powershell" data-lang="powershell" v-pre=""><code class="lang-powershell language-powershell">cd tp-operation-sesame
+docker run --rm -it --network none --ulimit stack=-1:-1 -v &quot;${PWD}:/work&quot; -w /work tp-sesame:2026
+</code></pre>
+<p>You get a terminal inside the container, in the <code>/work</code> folder. Check:</p>
+<pre class="language-bash" data-lang="bash" v-pre=""><code class="lang-bash language-bash">python3 -c &quot;import z3; print(z3.get_version_string())&quot; &amp;&amp; klee --version | head -2
+</code></pre>
+<p>You can edit the files with your usual editor <em>on your machine</em>: the folder is shared with the container. You can also use <code>nano</code> inside the container.</p>
+<h3 id="14-en-cas-de-problème"><a class="anchor" data-id="14-en-cas-de-problème" href="#/tp/tp5?id=14-en-cas-de-probl%C3%A8me"><span>1.4 Troubleshooting</span></a></h3>
+<div class="table-wrapper"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Lead</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>docker: command not found</code></td>
+<td>Docker is not installed or not running (Docker Desktop on Windows and macOS).</td>
+</tr>
+<tr>
+<td><code>permission denied</code> (Linux)</td>
+<td><code>sudo usermod -aG docker $USER</code>, then log in again.</td>
+</tr>
+<tr>
+<td>Created files owned by <code>root</code></td>
+<td>Use the Linux/macOS command above (<code>--user</code> option).</td>
+</tr>
+<tr>
+<td><code>Unable to find image 'tp-sesame:2026' locally</code></td>
+<td>The image is not loaded: first run the <code>docker load</code> of §1.2.</td>
+</tr>
+<tr>
+<td><code>unrecognized image format</code> on <code>docker load</code></td>
+<td>The file is corrupted or was decompressed: download <code>tp-sesame-2026.tar.gz</code> again.</td>
+</tr>
+<tr>
+<td>Mac with Apple silicon (M1 to M4)</td>
+<td>Add <code>--platform linux/amd64</code> to the <code>docker run</code> command.</td>
+</tr>
+<tr>
+<td>Empty folder in the container (Windows)</td>
+<td>Allow disk sharing in Docker Desktop (Resources &gt; File sharing).</td>
+</tr>
+</tbody>
+</table></div>
+<!--/SHA--><div class="tp-tabs" role="tablist"><button type="button" class="tp-tab" data-pane="p1" role="tab" aria-selected="true">Part 1: Reconnaissance with Z3</button><button type="button" class="tp-tab locked" data-pane="p2" role="tab" aria-selected="false" aria-disabled="true" title="Coming soon">Part 2: Tool-assisted audit with KLEE</button></div><div class="tp-pane" data-pane="p1"><h2 id="2-partie-1-reconnaissance-avec-z3"><a class="anchor" data-id="2-partie-1-reconnaissance-avec-z3" href="#/tp/tp5?id=2-partie-1-reconnaissance-avec-z3"><span>2. Part 1 — Reconnaissance with Z3</span></a></h2>
+<ul>
+<li><strong>Course</strong>: Software Security (S5), session 5: symbolic execution and SMT solvers</li>
+<li><strong>Duration</strong>: 1 h 30</li>
+<li><strong>Format</strong>: pairs recommended</li>
+<li><strong>Deliverable</strong>: completed <code>rapport.md</code> (findings sheet) and your <code>z3/*.py</code> scripts</li>
+<li><strong>Next</strong>: part 2 gives access to the full code and to KLEE</li>
+</ul>
+<h3 id="contexte"><a class="anchor" data-id="contexte" href="#/tp/tp5?id=contexte"><span>Context</span></a></h3>
+<p>The client's e-mail contains three code excerpts. No binary, no hardware: only your reasoning and a solver. Your method comes straight from the course: read the code, write the <strong>path constraints</strong>, ask Z3 whether they are <strong>satisfiable</strong> (SAT) and extract a <strong>concrete input</strong> (the model). An <strong>UNSAT</strong> result means the path is <strong>infeasible</strong>.</p>
+<blockquote>
+<p><strong>Rule.</strong> In this part, you do not run the firmware: you model it. The C programs provided in <code>c/</code> are only used to <strong>check</strong> your results, once Z3 has answered.</p>
+</blockquote>
+<h3 id="objectifs"><a class="anchor" data-id="objectifs" href="#/tp/tp5?id=objectifs"><span>Objectives</span></a></h3>
+<ul>
+<li>translate code conditions into Z3 constraints and read SAT / UNSAT / model;</li>
+<li>spot an infeasible path and what it implies;</li>
+<li>enumerate all solutions of a constraint;</li>
+<li>model machine integers (32 and 16 bits) with bit-vectors;</li>
+<li>understand that an overly abstract model can wrongly conclude that code is safe.</li>
+</ul>
+<h3 id="fichiers-fournis"><a class="anchor" data-id="fichiers-fournis" href="#/tp/tp5?id=fichiers-fournis"><span>Files provided</span></a></h3>
+<pre class="language-bash" data-lang="bash" v-pre=""><code class="lang-bash language-bash">partie1/
+├── rapport.md              &lt;- to complete
+├── z3/
+│   ├── m0_prise_en_main.py &lt;- mission 0
+│   ├── m1_clavier.py       &lt;- mission 1 (skeleton)
+│   ├── m2_badge.py         &lt;- mission 2 (skeleton)
+│   ├── m3_trame.py         &lt;- mission 3 (skeleton)
+│   └── bonus_mini_moteur.py
+└── c/                      &lt;- firmware excerpts, to check your results
+    ├── keypad.c
+    ├── badge.c
+    └── frame.c
+</code></pre>
+<h3 id="mission-0-prise-en-main-du-solveur"><a class="anchor" data-id="mission-0-prise-en-main-du-solveur" href="#/tp/tp5?id=mission-0-prise-en-main-du-solveur"><span>Mission 0: Getting started with the solver</span></a></h3>
+<p>Check your setup with the example from the course.</p>
+<pre class="language-python" data-lang="python" v-pre=""><code class="lang-python language-python">from z3 import *
+
+x, y = Ints('x y')
+s = Solver()
+s.add(x &gt; 10, y == x)
+if s.check() == sat:
+    print(s.model())
+else:
+    print('infeasible path')
+</code></pre>
+<pre class="language-bash" data-lang="bash" v-pre=""><code class="lang-bash language-bash">cd partie1/z3
+python3 m0_prise_en_main.py
+</code></pre>
+<p><strong>Q0.1</strong> Run the script. What result do you get? Is it the only possible solution?</p>
+<p><strong>Q0.2</strong> Add the constraint <code>y &lt; 5</code>. What happens, and how do you interpret it in the vocabulary of symbolic execution?</p>
+<p><strong>Q0.3</strong> Take the <code>verifier</code> function from the course (<code>if (x &gt; 10) { if (x == 20) return 1; } return 0;</code>). For each of the three paths, write the path constraint, ask Z3 for a witness and check it by “running” the function by hand.</p>
+<h3 id="mission-1-le-clavier-de-secours"><a class="anchor" data-id="mission-1-le-clavier-de-secours" href="#/tp/tp5?id=mission-1-le-clavier-de-secours"><span>Mission 1: The emergency keypad</span></a></h3>
+<p>When the badge reader fails, an emergency keypad accepts a 4-digit PIN. The client claims: “the administrator PIN is known only to the IT department, and maintenance mode, which disables all protections, is unreachable”.</p>
+<pre class="language-c" data-lang="c" v-pre=""><code class="lang-c language-c">// keypad.c — emergency keypad (excerpt received by e-mail)
+int check_pin(int pin) {
+    if (pin &lt; 1000 || pin &gt; 9999) return 0;      // 4-digit PIN
+    int a = pin / 1000;
+    int b = (pin / 100) % 10;
+    int c = (pin / 10) % 10;
+    int d = pin % 10;
+    if (a + b + c + d != 19) return 0;           // checksum
+    if (a == d) {
+        if (b * c == 20) return 2;               // ADMIN access
+        return 1;                                // TECHNICIAN access
+    }
+    if (a &gt; 9) return 3;                         // mode MAINTENANCE
+    return 0;
+}
+</code></pre>
+<p><strong>Q1.1</strong> Spot each <code>return</code> and complete the path table in <code>rapport.md</code> (one row per <code>return</code>):</p>
+<div class="table-wrapper"><table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Path constraint</th>
+<th>SAT / UNSAT</th>
+<th>Witness PIN</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R1: PIN out of range</td>
+<td>…</td>
+<td>…</td>
+<td>…</td>
+</tr>
+<tr>
+<td>R2: sum ≠ 19</td>
+<td>…</td>
+<td>…</td>
+<td>…</td>
+</tr>
+<tr>
+<td>R3: ADMIN</td>
+<td>…</td>
+<td>…</td>
+<td>…</td>
+</tr>
+<tr>
+<td>R4: TECHNICIAN</td>
+<td>…</td>
+<td>…</td>
+<td>…</td>
+</tr>
+<tr>
+<td>R5: MAINTENANCE</td>
+<td>…</td>
+<td>…</td>
+<td>…</td>
+</tr>
+<tr>
+<td>R6: final refusal</td>
+<td>…</td>
+<td>…</td>
+<td>…</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Q1.2</strong> Translate the code into Z3 constraints starting from the skeleton <code>z3/m1_clavier.py</code>, then fill in the table using the solver:</p>
+<pre class="language-python" data-lang="python" v-pre=""><code class="lang-python language-python">from z3 import *
+
+pin = Int('pin')
+a = pin / 1000
+b = (pin / 100) % 10
+c = (pin / 10) % 10
+d = pin % 10
+
+def explorer(nom, *contraintes):
+    s = Solver()
+    s.add(*contraintes)
+    r = s.check()
+    print(nom, '-&gt;', r, s.model()[pin] if r == sat else '')
+
+# TODO: one explorer(...) call per path
+</code></pre>
+<p><strong>Q1.3</strong> What does Z3 say about path R5? What do you think of the client's claim about maintenance mode? What does this change for a static-tool alert on that line (see “false positives” in course 4)?</p>
+<p><strong>Q1.4</strong> Enumerate <strong>all</strong> the PINs that give ADMIN access: after each solution <code>v</code>, add <code>s.add(pin != v)</code> and rerun <code>s.check()</code>. How many are there? And how many TECHNICIAN PINs? Compare with the 9000 possible PINs: is the IT department's “secret” really secret?</p>
+<p><strong>Q1.5</strong> Write <code>check_pin</code> in Python or use <code>c/keypad.c</code>, and test every PIN found against it. Why is this step essential before claiming anything to the client?</p>
+<h3 id="mission-2-le-badge-du-stagiaire"><a class="anchor" data-id="mission-2-le-badge-du-stagiaire" href="#/tp/tp5?id=mission-2-le-badge-du-stagiaire"><span>Mission 2: The intern's badge</span></a></h3>
+<p>Each badge carries a 32-bit identifier and a 16-bit check value. Leo, the intern, has the badge <code>id = 0x00001234</code> (level 0, corridor access only).</p>
+<pre class="language-c" data-lang="c" v-pre=""><code class="lang-c language-c">// badge.c — badge validation (excerpt)
+#include &lt;stdint.h&gt;
+
+uint16_t chk(uint32_t id) {
+    return (uint16_t)(((id &gt;&gt; 16) ^ id) * 31 + 0x5A5A);
+}
+
+int badge_ok(uint32_t id, uint16_t check) {
+    if (chk(id) != check) return 0;      // forged badge?
+    uint32_t level = id &gt;&gt; 28;           // 4 most significant bits = level
+    if (level &gt;= 3) return 2;            // SERVER ROOM access
+    return 1;                            // corridor access only
+}
+</code></pre>
+<p>This time, C integers have a fixed size: you need <strong>bit-vectors</strong>, not mathematical integers.</p>
+<pre class="language-python" data-lang="python" v-pre=""><code class="lang-python language-python">from z3 import *
+
+id_   = BitVec('id', 32)
+check = BitVec('check', 16)
+
+def chk(i):
+    # TODO: translate the C function into bit-vectors
+    # Hints: LShR (logical shift), Extract(high, low, v)
+    ...
+</code></pre>
+<p><strong>Q2.1</strong> Complete <code>chk</code>. Compute Leo's check value with <code>simplify(chk(BitVecVal(0x1234, 32)))</code> and verify it with a small C program.</p>
+<p><strong>Q2.2</strong> Find a pair <code>(id, check)</code> that is accepted with a level ≥ 3 (unsigned comparisons: <code>UGE</code>). What does this result reveal about the real role of <code>check</code>?</p>
+<p><strong>Q2.3</strong> Forge Leo's “promoted” badge: same 28 low-order bits (<code>id &amp; 0x0FFFFFFF == 0x1234</code>) but level ≥ 3. Give the complete badge and confirm it in C.</p>
+<p><strong>Q2.4</strong> In Z3, <code>&gt;&gt;</code> on a <code>BitVec</code> is an <strong>arithmetic</strong> shift, whereas unsigned C performs a <strong>logical</strong> shift. What difference would this make to the level computation?</p>
+<h3 id="mission-3-la-trame-qui-déborde"><a class="anchor" data-id="mission-3-la-trame-qui-déborde" href="#/tp/tp5?id=mission-3-la-trame-qui-d%C3%A9borde"><span>Mission 3: The overflowing frame</span></a></h3>
+<p>The reader sends frames to the controller: 4 header bytes followed by <code>len</code> data bytes.</p>
+<pre class="language-c" data-lang="c" v-pre=""><code class="lang-c language-c">// frame.c — frame reception (excerpt)
+#include &lt;stdint.h&gt;
+#include &lt;string.h&gt;
+#define MAX 64
+
+int copy_payload(uint32_t len, const char *src) {
+    char buf[MAX];
+    if (len + 4 &gt; MAX) return -1;     // size check
+    memcpy(buf, src, len);
+    return buf[0];
+}
+</code></pre>
+<p><strong>Q3.1</strong> First model it with Z3 <strong>integers</strong>: can there be a <code>len</code> accepted by the check yet greater than <code>MAX</code>? What conclusion would a hurried auditor draw?</p>
+<p><strong>Q3.2</strong> Ask the same question with a <code>BitVec(32)</code> (<code>ULE</code>, <code>UGT</code>). What does Z3 answer? Enumerate all the values.</p>
+<p><strong>Q3.3</strong> Explain the result using arithmetic modulo 2^32.</p>
+<p><strong>Q3.4</strong> Propose a fix and <strong>prove it</strong> with Z3: no value passes the check while exceeding <code>MAX</code> (UNSAT result expected). Under what assumption is this proof valid?</p>
+<p><strong>Q3.5</strong> What limit of formal verification do these two contradictory models illustrate?</p>
+<h3 id="mission-4-point-détape-avec-le-client"><a class="anchor" data-id="mission-4-point-détape-avec-le-client" href="#/tp/tp5?id=mission-4-point-d%C3%A9tape-avec-le-client"><span>Mission 4: Progress meeting with the client</span></a></h3>
+<p><strong>Q4.1</strong> Complete the findings sheet in <code>rapport.md</code> (one row per problem, including useful non-problems):</p>
+<div class="table-wrapper"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Component</th>
+<th>Flaw type</th>
+<th>Witness input (proof)</th>
+<th>Severity</th>
+<th>Proposed fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F1</td>
+<td>…</td>
+<td>…</td>
+<td>…</td>
+<td>…</td>
+<td>…</td>
+</tr>
+<tr>
+<td>F2</td>
+<td>…</td>
+<td>…</td>
+<td>…</td>
+<td>…</td>
+<td>…</td>
+</tr>
+<tr>
+<td>F3</td>
+<td>…</td>
+<td>…</td>
+<td>…</td>
+<td>…</td>
+<td>…</td>
+</tr>
+<tr>
+<td>F4</td>
+<td>…</td>
+<td>…</td>
+<td>…</td>
+<td>…</td>
+<td>…</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Q4.2</strong> Did Z3 prove that the firmware is safe? What exactly have you proven?</p>
+<p><strong>Q4.3</strong> What <strong>human</strong> work did you have to do before you could call the solver? Which part could be automated?</p>
+<h3 id="bonus-votre-propre-mini-moteur-symbolique"><a class="anchor" data-id="bonus-votre-propre-mini-moteur-symbolique" href="#/tp/tp5?id=bonus-votre-propre-mini-moteur-symbolique"><span>Bonus: your own mini symbolic engine</span></a></h3>
+<p>Represent a program as a tree and write an explorer that accumulates path constraints and queries Z3 at each leaf.</p>
+<pre class="language-python" data-lang="python" v-pre=""><code class="lang-python language-python">from z3 import *
+
+x = Int('x')
+# program = ('if', condition, then_branch, else_branch) | ('ret', value)
+verifier = ('if', x &gt; 10,
+               ('if', x == 20, ('ret', 1), ('ret', 0)),
+               ('ret', 0))
+
+def explorer(prog, chemin=()):
+    # TODO: walk the tree, accumulate the constraints,
+    #       call Z3 at each leaf and print
+    #       (returned value, SAT/UNSAT, witness)
+    ...
+</code></pre>
+<p><strong>Q4.4</strong> Test it on <code>verifier</code>, then on <code>check_pin</code>. What happens to the number of paths when you chain <em>n</em> independent <code>if</code>s?</p>
+<h3 id="rendu"><a class="anchor" data-id="rendu" href="#/tp/tp5?id=rendu"><span>Submission</span></a></h3>
+<p>Submit the completed <code>rapport.md</code> and the <code>z3/</code> folder with your scripts (for example <code>tar czf rendu-partie1.tgz partie1/rapport.md partie1/z3</code>).</p></div><div class="tp-pane" data-pane="p2" hidden=""><h2 id="3-partie-2-audit-outillé-avec-klee"><a class="anchor" data-id="3-partie-2-audit-outillé-avec-klee" href="#/tp/tp5?id=3-partie-2-audit-outill%C3%A9-avec-klee"><span>3. Part 2 — Tool-assisted audit with KLEE</span></a></h2><p class="tp-bientot">This part will be available soon.</p></div><div class="docsify-pagination-container"></div></article>
