@@ -26,13 +26,14 @@
 <h3 id="fichiers-fournis-2"><a class="anchor" data-id="fichiers-fournis-2" href="#/tp/tp5?id=fichiers-fournis-2"><span>Fichiers fournis</span></a></h3>
 <pre class="language-bash" data-lang="bash" v-pre=""><code class="lang-bash language-bash">partie2/
 ├── rapport.md          &lt;- rapport d'audit final, à compléter
-├── Makefile            &lt;- raccourcis : make pin | logger | frame | scan | asan
+├── Makefile            &lt;- raccourcis : make pin | logger | frame | scan | asan | replay
 └── c/
     ├── keypad.c        clavier de secours (celui de la partie 1)
     ├── frame.c         réception d'une trame (celui de la partie 1)
     ├── logger.c        journal d'accès
     ├── scan.c          scanner de jetons
     ├── h_pin.c   h_frame.c   h_logger.c   h_scan.c    &lt;- harnais KLEE
+    ├── stub.c          pour le rejeu natif (Q5.3)
     └── repro_logger.c  reproduction hors KLEE
 </code></pre>
 <p>Un <strong>harnais</strong> déclare les entrées symboliques et appelle la fonction à auditer : c'est lui qui joue le rôle de la variable α du cours.</p>
@@ -60,8 +61,8 @@ ktest-tool klee-last/test000001.ktest
 </code></pre>
 <p>Le raccourci <code>make pin</code> enchaîne la compilation et le lancement.</p>
 <p><strong>Q5.1</strong> Combien de chemins KLEE a-t-il complétés ? Rapprochez ce nombre de votre tableau de la mission 1 : quel chemin n'apparaît pas, et pourquoi ?</p>
-<p><strong>Q5.2</strong> Trouvez le fichier <code>*.admin.err</code> et le test associé. Quel PIN KLEE propose-t-il ? Comparez avec vos solutions Z3 : pourquoi un seul PIN alors que vous en aviez énuméré plusieurs ? (Indice : KLEE produit un test par …)</p>
-<p><strong>Q5.3</strong> <strong>Rejouez</strong> le test de façon concrète : compilez <code>h_pin.c</code> en natif avec <code>-lkleeRuntest</code> et lancez <code>klee-replay ./h_pin_native klee-last/test00000N.ktest</code>. Pourquoi rejouer un cas trouvé par un outil automatique ?</p>
+<p><strong>Q5.2</strong> Trouvez le fichier <code>*.admin</code> et le test associé. Quel PIN KLEE propose-t-il ? Comparez avec vos solutions Z3 : pourquoi un seul PIN alors que vous en aviez énuméré plusieurs ? (Indice : KLEE produit un test par …)</p>
+<p><strong>Q5.3</strong> <strong>Rejouez</strong> le test de façon concrète : compilez <code>h_pin.c</code> en natif et rejouez le test avec <code>make replay T=klee-last/test00000N.ktest</code> (depuis <code>partie2/</code>). Le message <code>Aborted</code> est normal : le mode admin est atteint. Pourquoi rejouer un cas trouvé par un outil automatique ?</p>
 <p><strong>Q5.4</strong> En une phrase, quelle question KLEE a-t-il résolue à votre place ? (Comparez avec la ligne « Question » du tableau du cours qui oppose exécution symbolique et model checking.)</p>
 <h3 id="mission-6-le-journal-daccès"><a class="anchor" data-id="mission-6-le-journal-daccès" href="#/tp/tp5?id=mission-6-le-journal-dacc%C3%A8s"><span>Mission 6 : Le journal d'accès</span></a></h3>
 <p>À chaque ouverture, le contrôleur journalise le nom du badge.</p>
@@ -90,7 +91,7 @@ int main(void) {
 <p><strong>Q6.1</strong> Compilez et lancez KLEE comme précédemment (<code>make logger</code>). Quelles erreurs sont signalées (<code>ls klee-last/*.err</code>) ? Lisez le fichier d'erreur : quelle ligne est fautive ?</p>
 <p><strong>Q6.2</strong> Extrayez l'entrée avec <code>ktest-tool</code>. Est-elle minimale ? Réduisez-la à la main : quelle est la longueur minimale d'un nom qui déborde <code>buf</code> ? Justifiez avec les contraintes (<code>strlen</code>, octet nul).</p>
 <p><strong>Q6.3</strong> Reproduisez le problème <strong>hors KLEE</strong> avec AddressSanitizer (<code>make asan</code> compile <code>repro_logger.c</code>) :</p>
-<pre class="language-bash" data-lang="bash" v-pre=""><code class="lang-bash language-bash">clang -fsanitize=address -g repro_logger.c -o repro_asan
+<pre class="language-bash" data-lang="bash" v-pre=""><code class="lang-bash language-bash">gcc -fsanitize=address -g repro_logger.c -o repro_asan
 ./repro_asan $(printf 'A%.0s' {1..20})
 </code></pre>
 <p><strong>Q6.4</strong> Corrigez <code>log_event</code> (par exemple avec <code>snprintf</code>), relancez KLEE : l'erreur disparaît-elle ? Que pouvez-vous affirmer, et que ne pouvez-vous pas affirmer, sur la taille 24 choisie pour <code>name</code> dans le harnais ?</p>

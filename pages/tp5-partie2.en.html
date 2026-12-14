@@ -26,13 +26,14 @@
 <h3 id="fichiers-fournis-2"><a class="anchor" data-id="fichiers-fournis-2" href="#/tp/tp5?id=fichiers-fournis-2"><span>Files provided</span></a></h3>
 <pre class="language-bash" data-lang="bash" v-pre=""><code class="lang-bash language-bash">partie2/
 ├── rapport.md          &lt;- final audit report, to complete
-├── Makefile            &lt;- shortcuts: make pin | logger | frame | scan | asan
+├── Makefile            &lt;- shortcuts: make pin | logger | frame | scan | asan | replay
 └── c/
     ├── keypad.c        emergency keypad (the one from part 1)
     ├── frame.c         frame reception (the one from part 1)
     ├── logger.c        access log
     ├── scan.c          token scanner
     ├── h_pin.c   h_frame.c   h_logger.c   h_scan.c    &lt;- KLEE harnesses
+    ├── stub.c          for the native replay (Q5.3)
     └── repro_logger.c  reproduction outside KLEE
 </code></pre>
 <p>A <strong>harness</strong> declares the symbolic inputs and calls the function to audit: it plays the role of the variable α from the course.</p>
@@ -60,8 +61,8 @@ ktest-tool klee-last/test000001.ktest
 </code></pre>
 <p>The <code>make pin</code> shortcut chains compilation and launch.</p>
 <p><strong>Q5.1</strong> How many paths did KLEE complete? Compare this number with your table from mission 1: which path does not appear, and why?</p>
-<p><strong>Q5.2</strong> Find the <code>*.admin.err</code> file and the associated test. Which PIN does KLEE propose? Compare with your Z3 solutions: why a single PIN when you had enumerated several? (Hint: KLEE produces one test per …)</p>
-<p><strong>Q5.3</strong> <strong>Replay</strong> the test concretely: compile <code>h_pin.c</code> natively with <code>-lkleeRuntest</code> and run <code>klee-replay ./h_pin_native klee-last/test00000N.ktest</code>. Why replay a case found by an automatic tool?</p>
+<p><strong>Q5.2</strong> Find the <code>*.admin</code> file and the associated test. Which PIN does KLEE propose? Compare with your Z3 solutions: why a single PIN when you had enumerated several? (Hint: KLEE produces one test per …)</p>
+<p><strong>Q5.3</strong> <strong>Replay</strong> the test concretely: compile <code>h_pin.c</code> natively and replay the test with <code>make replay T=klee-last/test00000N.ktest</code> (from <code>partie2/</code>). The <code>Aborted</code> message is expected: admin mode is reached. Why replay a case found by an automatic tool?</p>
 <p><strong>Q5.4</strong> In one sentence, what question did KLEE solve for you? (Compare with the “Question” row of the course table contrasting symbolic execution and model checking.)</p>
 <h3 id="mission-6-le-journal-daccès"><a class="anchor" data-id="mission-6-le-journal-daccès" href="#/tp/tp5?id=mission-6-le-journal-dacc%C3%A8s"><span>Mission 6: The access log</span></a></h3>
 <p>At every opening, the controller logs the badge name.</p>
@@ -90,7 +91,7 @@ int main(void) {
 <p><strong>Q6.1</strong> Compile and run KLEE as before (<code>make logger</code>). Which errors are reported (<code>ls klee-last/*.err</code>)? Read the error file: which line is at fault?</p>
 <p><strong>Q6.2</strong> Extract the input with <code>ktest-tool</code>. Is it minimal? Reduce it by hand: what is the minimum length of a name that overflows <code>buf</code>? Justify with the constraints (<code>strlen</code>, null byte).</p>
 <p><strong>Q6.3</strong> Reproduce the problem <strong>outside KLEE</strong> with AddressSanitizer (<code>make asan</code> compiles <code>repro_logger.c</code>):</p>
-<pre class="language-bash" data-lang="bash" v-pre=""><code class="lang-bash language-bash">clang -fsanitize=address -g repro_logger.c -o repro_asan
+<pre class="language-bash" data-lang="bash" v-pre=""><code class="lang-bash language-bash">gcc -fsanitize=address -g repro_logger.c -o repro_asan
 ./repro_asan $(printf 'A%.0s' {1..20})
 </code></pre>
 <p><strong>Q6.4</strong> Fix <code>log_event</code> (for example with <code>snprintf</code>) and rerun KLEE: does the error disappear? What can you claim, and what can you not claim, about the size 24 chosen for <code>name</code> in the harness?</p>
