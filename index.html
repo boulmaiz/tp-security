@@ -405,6 +405,6 @@ $('.sidebar-toggle').addEventListener('click',()=>document.body.classList.toggle
 document.querySelector('.sidebar').addEventListener('click',e=>{if(e.target.closest('a')&&innerWidth<768)document.body.classList.remove("close")});</script><script>/* GitHub Pages : l'image Docker (trop grosse pour le dépôt) est servie par la Release v1 */
 (function(){var h=location.hostname;if(!/\.github\.io$/.test(h))return;
 var u='https://github.com/'+h.split('.')[0]+'/'+location.pathname.split('/')[1]+'/releases/download/v1/tp-sesame-2026.tar.gz';
-function fix(){document.querySelectorAll('a[href="files/tp-sesame-2026.tar.gz"]').forEach(function(a){a.href=u})}
+function fix(){document.querySelectorAll('a[href^="files/tp-sesame-2026.tar.gz.part"]').forEach(function(a){a.href=u+a.getAttribute('href').slice(-6)})}
 new MutationObserver(fix).observe(document.documentElement,{childList:true,subtree:true});fix()})();</script>
 </body></html>

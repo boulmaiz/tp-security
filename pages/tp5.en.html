@@ -44,15 +44,21 @@
 </blockquote>
 <h2 id="1-mise-en-route"><a class="anchor" data-id="1-mise-en-route" href="#/tp/tp5?id=1-mise-en-route"><span>1. Getting started</span></a></h2>
 <h3 id="11-récupérer-le-matériel"><a class="anchor" data-id="11-récupérer-le-matériel" href="#/tp/tp5?id=11-r%C3%A9cup%C3%A9rer-le-mat%C3%A9riel"><span>1.1 Get the material</span></a></h3>
-<p>Two files to download to get started:</p>
+<p>To download to get started (the Docker image is split into 3 parts):</p>
 <ul>
 <li><strong>the Docker image</strong> <code>tp-sesame-2026.tar.gz</code> (<strong>do not decompress it</strong>): it contains the pre-installed tools (<strong>Python 3 and Z3, KLEE, Clang, GCC</strong>). To be done once for both parts;</li>
 <li><strong>the part 1 files</strong> <code>sesame-partie1.zip</code>: scripts to complete, code excerpts and report template. Unzip it: you get a <code>tp-operation-sesame</code> folder containing <code>partie1/</code>. <strong>Your work stays in this folder, on your machine.</strong></li>
 </ul>
 <p>The part 2 files will be offered in the “Part 2” tab, to be unzipped in the same folder.</p>
-<p><a class="dl-resto" href="files/tp-sesame-2026.tar.gz" download>⬇ Docker image: tp-sesame-2026.tar.gz</a></p>
+<p><a class="dl-resto" href="files/tp-sesame-2026.tar.gz.part1" download>⬇ Docker image, part 1/3 : tp-sesame-2026.tar.gz.part1</a></p>
+<p><a class="dl-resto" href="files/tp-sesame-2026.tar.gz.part2" download>⬇ Docker image, part 2/3 : tp-sesame-2026.tar.gz.part2</a></p>
+<p><a class="dl-resto" href="files/tp-sesame-2026.tar.gz.part3" download>⬇ Docker image, part 3/3 : tp-sesame-2026.tar.gz.part3</a></p>
 <p><a class="dl-resto" href="files/sesame-partie1.zip" download>⬇ Part 1 files: sesame-partie1.zip</a></p>
 <h3 id="12-charger-limage-docker-une-seule-fois"><a class="anchor" data-id="12-charger-limage-docker-une-seule-fois" href="#/tp/tp5?id=12-charger-limage-docker-une-seule-fois"><span>1.2 Load the Docker image (once)</span></a></h3>
+<p>The image is split into <strong>3 parts</strong> (about 4.5 GB in total, keep at least 15 GB of free space). Download all three into the same folder, then join them <strong>before</strong> loading:</p>
+<pre class="language-bash" data-lang="bash" v-pre=""><code class="lang-bash language-bash">cmd /c &quot;copy /b tp-sesame-2026.tar.gz.part1+tp-sesame-2026.tar.gz.part2+tp-sesame-2026.tar.gz.part3 tp-sesame-2026.tar.gz&quot;    # Windows PowerShell
+cat tp-sesame-2026.tar.gz.part1 tp-sesame-2026.tar.gz.part2 tp-sesame-2026.tar.gz.part3 &gt; tp-sesame-2026.tar.gz                  # Linux / macOS
+</code></pre>
 <p>Docker is the only prerequisite; Docker Desktop must be <strong>running</strong> (Windows, macOS). From the folder containing the file:</p>
 <pre class="language-bash" data-lang="bash" v-pre=""><code class="lang-bash language-bash">docker load -i tp-sesame-2026.tar.gz        # Windows PowerShell
 docker load &lt; tp-sesame-2026.tar.gz         # Linux / macOS
